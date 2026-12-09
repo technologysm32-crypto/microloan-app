@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ක්ෂුද්‍ර ණය කළමනාකරණ පද්ධතිය (Microloan Manager)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans Sinhala -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans Sinhala', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .card-shadow {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+        }
+    </style>
+</head>
+<body class="text-gray-800 antialiased">
+
+    <!-- Header -->
+    <header class="bg-emerald-700 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center space-x-3">
+                <div class="bg-white text-emerald-700 p-2 rounded-lg">
+                    <i data-lucide="landmark" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold leading-tight">ක්ෂුද්‍ර ණය කළමනාකරු</h1>
+                    <p class="text-xs text-emerald-100">ණයගැතියන්ගේ විස්තර සහ වාරික පාලනය</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="exportToCSV()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm px-3 py-2 rounded-lg flex items-center gap-1.5 transition border border-emerald-500">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>Excel (CSV) බාගත කරන්න</span>
+                </button>
+                <button onclick="openAddModal()" class="bg-white text-emerald-700 hover:bg-emerald-50 font-semibold text-sm px-4 py-2 rounded-lg flex items-center gap-1.5 shadow transition">
+                    <i data-lucide="user-plus" class="w-4 h-4"></i>
+                    <span>නව ණයක් එක් කරන්න</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-6xl mx-auto px-4 py-6">
+        
+        <!-- Summary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div class="bg-white p-4 rounded-xl card-shadow border-l-4 border-emerald-500">
+                <p class="text-xs text-gray-500 font-medium">මුළු ණයගැතියන් ගණන</p>
+                <h3 id="statTotalBorrowers" class="text-2xl font-bold text-gray-800 mt-1">0</h3>
+            </div>
+            <div class="bg-white p-4 rounded-xl card-shadow border-l-4 border-blue-500">
+                <p class="text-xs text-gray-500 font-medium">ලබා දුන් මුළු ණය මුදල</p>
+                <h3 id="statTotalPrincipal" class="text-2xl font-bold text-blue-700 mt-1">රු. 0</h3>
+            </div>
+            <div class="bg-white p-4 rounded-xl card-shadow border-l-4 border-amber-500">
+                <p class="text-xs text-gray-500 font-medium">අයවිය යුතු මුළු මුදල (පොලිය සමඟ)</p>
+                <h3 id="statTotalPayable" class="text-2xl font-bold text-amber-600 mt-1">රු. 0</h3>
+            </div>
+            <div class="bg-white p-4 rounded-xl card-shadow border-l-4 border-purple-500">
+                <p class="text-xs text-gray-500 font-medium">තවත් අයවීමට ඇති ශේෂය</p>
+                <h3 id="statRemainingBalance" class="text-2xl font-bold text-purple-700 mt-1">රු. 0</h3>
+            </div>
+        </div>
+
+        <!-- Search and Filter -->
+        <div class="bg-white p-4 rounded-xl card-shadow mb-6 flex flex-col sm:flex-row gap-3 justify-between items-center">
+            <div class="relative w-full sm:w-96">
+                <i data-lucide="search" class="w-5 h-5 text-gray-400 absolute left-3 top-2.5"></i>
+                <input type="text" id="searchInput" onkeyup="renderBorrowers()" placeholder="නම, ගම, හැඳුනුම්පත් හෝ දුරකථන අංකය සොයන්න..." 
+                    class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+                <select id="statusFilter" onchange="renderBorrowers()" class="w-full sm:w-auto border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <option value="all">සියලුම ණය (All)</option>
+                    <option value="active">ගෙවමින් පවතින (Active)</option>
+                    <option value="completed">ගෙවා අවසන් (Completed)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Borrowers Grid -->
+        <div id="borrowersGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <!-- Cards will be injected here via JS -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden bg-white rounded-xl p-12 text-center card-shadow">
+            <div class="bg-emerald-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-emerald-600">
+                <i data-lucide="users" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-lg font-bold text-gray-800">තවමත් ණයගැතියන් ඇතුළත් කර නොමැත</h3>
+            <p class="text-sm text-gray-500 mt-1 mb-4">නව ණයගැතියෙකුගේ විස්තර සහ ඡායාරූපය ඇතුළත් කිරීමට පහත බොත්තම ඔබන්න.</p>
+            <button onclick="openAddModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium inline-flex items-center gap-2">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>පළමු ණයගැතියා එක් කරන්න</span>
+            </button>
+        </div>
+
+    </main>
+
+    <!-- Add / Edit Borrower Modal -->
+    <div id="borrowerModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div class="p-5 border-b border-gray-200 flex justify-between items-center sticky top-0 bg-white z-10">
+                <h2 id="modalTitle" class="text-lg font-bold text-gray-800">නව ණයගැතියෙකු ඇතුළත් කිරීම</h2>
+                <button onclick="closeAddModal()" class="text-gray-400 hover:text-gray-600 p-1">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+            
+            <form id="borrowerForm" onsubmit="saveBorrower(event)" class="p-5 space-y-4">
+                <input type="hidden" id="editId">
+                
+                <!-- Photo Upload Section -->
+                <div class="flex flex-col sm:flex-row items-center gap-4 bg-gray-50 p-4 rounded-xl border border-dashed border-gray-300">
+                    <div class="relative w-24 h-24 rounded-full overflow-hidden bg-gray-200 border-2 border-emerald-500 flex-shrink-0 flex items-center justify-center">
+                        <img id="photoPreview" src="" alt="Preview" class="w-full h-full object-cover hidden">
+                        <i id="photoPlaceholder" data-lucide="camera" class="w-8 h-8 text-gray-400"></i>
+                    </div>
+                    <div class="text-center sm:text-left">
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">ණයලබන්නාගේ ඡායාරූපය</label>
+                        <p class="text-xs text-gray-500 mb-2">දුරකථන කැමරාවෙන් ඡායාරූපයක් ගන්න හෝ ගැලරියෙන් තෝරන්න.</p>
+                        <label class="cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-2 rounded-lg inline-flex items-center gap-1.5 transition">
+                            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                            <span>ඡායාරූපය තෝරන්න</span>
+                            <input type="file" id="photoInput" accept="image/*" capture="environment" onchange="handlePhotoUpload(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Personal Details -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">සම්පූර්ණ නම *</label>
+                        <input type="text" id="fullName" required placeholder="උදා: කමල් පෙරේරා" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">ගම / නගරය *</label>
+                        <input type="text" id="village" required placeholder="උදා: දඹුල්ල" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">දුරකථන අංකය *</label>
+                        <input type="tel" id="phone" required placeholder="උදා: 0771234567" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">ජාතික හැඳුනුම්පත් අංකය (NIC)</label>
+                        <input type="text" id="nic" placeholder="උදා: 199012345678" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">ස්ථිර ලිපිනය *</label>
+                    <textarea id="address" required rows="2" placeholder="නිවසේ ලිපිනය ඇතුළත් කරන්න..." class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"></textarea>
+                </div>
+
+                <hr class="border-gray-200">
+
+                <!-- Loan Details -->
+                <h3 class="text-sm font-bold text-emerald-800">ණය සහ වාරික විස්තර</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">ණය මුදල (රු.) *</label>
+                        <input type="number" id="loanAmount" required min="100" oninput="calculateLoan()" placeholder="50000" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">මුළු පොලී ප්‍රතිශතය (%) *</label>
+                        <input type="number" id="interestRate" required min="0" step="0.1" value="10" oninput="calculateLoan()" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">වාරික ගණන *</label>
+                        <input type="number" id="installments" required min="1" value="10" oninput="calculateLoan()" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">වාරික ගෙවන ආකාරය</label>
+                        <select id="frequency" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            <option value="දිනපතා (Daily)">දිනපතා (Daily)</option>
+                            <option value="සතිපතා (Weekly)" selected>සතිපතා (Weekly)</option>
+                            <option value="මාසිකව (Monthly)">මාසිකව (Monthly)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">ණය ලබා දුන් දිනය *</label>
+                        <input type="date" id="loanDate" required class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- Live Calculation Preview -->
+                <div class="bg-emerald-50 p-4 rounded-xl border border-emerald-200 flex flex-wrap justify-between items-center gap-2">
+                    <div>
+                        <span class="text-xs text-emerald-700 block">ගෙවිය යුතු මුළු මුදල:</span>
+                        <span id="calcTotalPayable" class="text-lg font-bold text-emerald-900">රු. 0.00</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xs text-emerald-700 block">එක් වාරිකයක මුදල:</span>
+                        <span id="calcInstallmentAmount" class="text-lg font-bold text-emerald-700">රු. 0.00</span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">වෙනත් සටහන් / ඇපකරුවන් (Notes)</label>
+                    <input type="text" id="notes" placeholder="ඇපකරුගේ නම හෝ වෙනත් විශේෂ සටහන්..." class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-gray-200">
+                    <button type="button" onclick="closeAddModal()" class="px-4 py-2 text-sm text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg">අවලංගු කරන්න</button>
+                    <button type="submit" class="px-5 py-2 text-sm text-white bg-emerald-600 hover:bg-emerald-700 font-semibold rounded-lg shadow">දත්ත සුරකින්න (Save)</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- View & Payment Modal -->
+    <div id="viewModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div class="p-5 border-b border-gray-200 flex justify-between items-center sticky top-0 bg-white z-10">
+                <h2 class="text-lg font-bold text-gray-800">ණය විස්තර සහ වාරික ගෙවීම්</h2>
+                <button onclick="closeViewModal()" class="text-gray-400 hover:text-gray-600 p-1">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+            <div id="viewModalContent" class="p-5">
+                <!-- Content injected dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Icons
+        lucide.createIcons();
+
+        // State
+        let borrowers = JSON.parse(localStorage.getItem('microloan_borrowers')) || [];
+        let currentPhotoBase64 = '';
+
+        // Set default date to today
+        document.getElementById('loanDate').valueAsDate = new Date();
+
+        // Format Currency
+        function formatCurrency(amount) {
+            return 'රු. ' + Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        // Photo Upload & Resize (to prevent localStorage quota limit)
+        function handlePhotoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const MAX_WIDTH = 300;
+                    const scaleSize = MAX_WIDTH / img.width;
+                    canvas.width = MAX_WIDTH;
+                    canvas.height = img.height * scaleSize;
+                    
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    
+                    currentPhotoBase64 = canvas.toDataURL('image/jpeg', 0.7);
+                    const preview = document.getElementById('photoPreview');
+                    preview.src = currentPhotoBase64;
+                    preview.classList.remove('hidden');
+                    document.getElementById('photoPlaceholder').classList.add('hidden');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Calculate Loan Preview
+        function calculateLoan() {
+            const amount = parseFloat(document.getElementById('loanAmount').value) || 0;
+            const rate = parseFloat(document.getElementById('interestRate').value) || 0;
+            const installments = parseInt(document.getElementById('installments').value) || 1;
+
+            const totalPayable = amount + (amount * (rate / 100));
+            const perInstallment = totalPayable / installments;
+
+            document.getElementById('calcTotalPayable').innerText = formatCurrency(totalPayable);
+            document.getElementById('calcInstallmentAmount').innerText = formatCurrency(perInstallment);
+        }
+
+        // Open Add Modal
+        function openAddModal(editId = null) {
+            const modal = document.getElementById('borrowerModal');
+            const form = document.getElementById('borrowerForm');
+            form.reset();
+            document.getElementById('editId').value = '';
+            currentPhotoBase64 = '';
+            document.getElementById('photoPreview').classList.add('hidden');
+            document.getElementById('photoPlaceholder').classList.remove('hidden');
+            document.getElementById('loanDate').valueAsDate = new Date();
+
+            if (editId) {
+                const b = borrowers.find(item => item.id === editId);
+                if (b) {
+                    document.getElementById('modalTitle').innerText = 'ණයගැතියාගේ විස්තර සංශෝධනය';
+                    document.getElementById('editId').value = b.id;
+                    document.getElementById('fullName').value = b.fullName;
+                    document.getElementById('village').value = b.village;
+                    document.getElementById('phone').value = b.phone;
+                    document.getElementById('nic').value = b.nic || '';
+                    document.getElementById('address').value = b.address;
+                    document.getElementById('loanAmount').value = b.loanAmount;
+                    document.getElementById('interestRate').value = b.interestRate;
+                    document.getElementById('installments').value = b.installments;
+                    document.getElementById('frequency').value = b.frequency;
+                    document.getElementById('loanDate').value = b.loanDate;
+                    document.getElementById('notes').value = b.notes || '';
+                    
+                    if (b.photo) {
+                        currentPhotoBase64 = b.photo;
+                        document.getElementById('photoPreview').src = b.photo;
+                        document.getElementById('photoPreview').classList.remove('hidden');
+                        document.getElementById('photoPlaceholder').classList.add('hidden');
+                    }
+                }
+            } else {
+                document.getElementById('modalTitle').innerText = 'නව ණයගැතියෙකු ඇතුළත් කිරීම';
+            }
+
+            calculateLoan();
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeAddModal() {
+            const modal = document.getElementById('borrowerModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Save Borrower
+        function saveBorrower(event) {
+            event.preventDefault();
+            
+            const editId = document.getElementById('editId').value;
+            const loanAmount = parseFloat(document.getElementById('loanAmount').value);
+            const interestRate = parseFloat(document.getElementById('interestRate').value);
+            const installments = parseInt(document.getElementById('installments').value);
+            const totalPayable = loanAmount + (loanAmount * (interestRate / 100));
+            const installmentAmount = totalPayable / installments;
+
+            if (editId) {
+                const index = borrowers.findIndex(b => b.id === editId);
+                if (index !== -1) {
+                    borrowers[index] = {
+                        ...borrowers[index],
+                        fullName: document.getElementById('fullName').value,
+                        village: document.getElementById('village').value,
+                        phone: document.getElementById('phone').value,
+                        nic: document.getElementById('nic').value,
+                        address: document.getElementById('address').value,
+                        loanAmount,
+                        interestRate,
+                        installments,
+                        totalPayable,
+                        installmentAmount,
+                        frequency: document.getElementById('frequency').value,
+                        loanDate: document.getElementById('loanDate').value,
+                        notes: document.getElementById('notes').value,
+                        photo: currentPhotoBase64
+                    };
+                }
+            } else {
+                const newBorrower = {
+                    id: Date.now().toString(),
+                    fullName: document.getElementById('fullName').value,
+                    village: document.getElementById('village').value,
+                    phone: document.getElementById('phone').value,
+                    nic: document.getElementById('nic').value,
+                    address: document.getElementById('address').value,
+                    loanAmount,
+                    interestRate,
+                    installments,
+                    totalPayable,
+                    installmentAmount,
+                    frequency: document.getElementById('frequency').value,
+                    loanDate: document.getElementById('loanDate').value,
+                    notes: document.getElementById('notes').value,
+                    photo: currentPhotoBase64,
+                    payments: [] // Array of { date, amount }
+                };
+                borrowers.unshift(newBorrower);
+            }
+
+            saveToStorage();
+            closeAddModal();
+            renderBorrowers();
+        }
+
+        function saveToStorage() {
+            localStorage.setItem('microloan_borrowers', JSON.stringify(borrowers));
+        }
+
+        // Render Borrowers & Stats
+        function renderBorrowers() {
+            const grid = document.getElementById('borrowersGrid');
+            const emptyState = document.getElementById('emptyState');
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            const statusFilter = document.getElementById('statusFilter').value;
+
+            // Update Stats
+            let totalPrincipal = 0;
+            let totalPayableAll = 0;
+            let totalPaidAll = 0;
+
+            borrowers.forEach(b => {
+                totalPrincipal += b.loanAmount;
+                totalPayableAll += b.totalPayable;
+                const paid = b.payments.reduce((sum, p) => sum + p.amount, 0);
+                totalPaidAll += paid;
+            });
+
+            document.getElementById('statTotalBorrowers').innerText = borrowers.length;
+            document.getElementById('statTotalPrincipal').innerText = 'රු. ' + totalPrincipal.toLocaleString();
+            document.getElementById('statTotalPayable').innerText = 'රු. ' + totalPayableAll.toLocaleString();
+            document.getElementById('statRemainingBalance').innerText = 'රු. ' + Math.max(0, totalPayableAll - totalPaidAll).toLocaleString();
+
+            // Filter
+            const filtered = borrowers.filter(b => {
+                const paid = b.payments.reduce((sum, p) => sum + p.amount, 0);
+                const isCompleted = paid >= b.totalPayable - 0.5;
+                
+                if (statusFilter === 'active' && isCompleted) return false;
+                if (statusFilter === 'completed' && !isCompleted) return false;
+
+                return b.fullName.toLowerCase().includes(search) ||
+                       b.village.toLowerCase().includes(search) ||
+                       b.phone.includes(search) ||
+                       (b.nic && b.nic.toLowerCase().includes(search));
+            });
+
+            if (borrowers.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-10 text-gray-500">සෙවුමට ගැලපෙන දත්ත කිසිවක් හමු නොවීය.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(b => {
+                const paidAmount = b.payments.reduce((sum, p) => sum + p.amount, 0);
+                const remaining = Math.max(0, b.totalPayable - paidAmount);
+                const progress = Math.min(100, Math.round((paidAmount / b.totalPayable) * 100));
+                const isCompleted = remaining <= 0.5;
+
+                const avatarHtml = b.photo 
+                    ? `<img src="${b.photo}" alt="${b.fullName}" class="w-16 h-16 rounded-full object-cover border-2 border-emerald-500">`
+                    : `<div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xl border-2 border-emerald-200">${b.fullName.charAt(0)}</div>`;
+
+                return `
+                <div class="bg-white rounded-xl card-shadow overflow-hidden border border-gray-100 flex flex-col justify-between hover:shadow-md transition">
+                    <div class="p-5">
+                        <div class="flex items-start gap-3.5">
+                            ${avatarHtml}
+                            <div class="flex-1 min-w-0">
+                                <div class="flex justify-between items-start gap-1">
+                                    <h3 class="font-bold text-gray-900 text-base truncate">${b.fullName}</h3>
+                                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${isCompleted ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}">
+                                        ${isCompleted ? 'අවසන්' : 'ගෙවමින්'}
+                                    </span>
+                                </div>
+                                <p class="text-xs text-gray-500 flex items-center gap-1 mt-1">
+                                    <i data-lucide="map-pin" class="w-3.5 h-3.5 text-emerald-600"></i> ${b.village}
+                                </p>
+                                <p class="text-xs text-gray-600 flex items-center gap-1 mt-0.5">
+                                    <i data-lucide="phone" class="w-3.5 h-3.5 text-emerald-600"></i> 
+                                    <a href="tel:${b.phone}" class="hover:underline">${b.phone}</a>
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-3 border-t border-gray-100 grid grid-cols-2 gap-2 text-xs">
+                            <div>
+                                <span class="text-gray-400 block">ණය මුදල:</span>
+                                <span class="font-semibold text-gray-800">රු. ${b.loanAmount.toLocaleString()}</span>
+                            </div>
+                            <div>
+                                <span class="text-gray-400 block">වාරිකය (${b.frequency.split(' ')[0]}):</span>
+                                <span class="font-semibold text-emerald-700">රු. ${Math.round(b.installmentAmount).toLocaleString()}</span>
+                            </div>
+                            <div>
+                                <span class="text-gray-400 block">ගෙවා ඇති මුදල:</span>
+                                <span class="font-semibold text-blue-600">රු. ${Math.round(paidAmount).toLocaleString()}</span>
+                            </div>
+                            <div>
+                                <span class="text-gray-400 block">ඉතිරි ශේෂය:</span>
+                                <span class="font-bold text-red-600">රු. ${Math.round(remaining).toLocaleString()}</span>
+                            </div>
+                        </div>
+
+                        <!-- Progress Bar -->
+                        <div class="mt-3">
+                            <div class="flex justify-between text-[11px] text-gray-500 mb-1">
+                                <span>ගෙවීමේ ප්‍රගතිය</span>
+                                <span>${progress}%</span>
+                            </div>
+                            <div class="w-full bg-gray-200 rounded-full h-2">
+                                <div class="bg-emerald-600 h-2 rounded-full transition-all duration-300" style="width: ${progress}%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-50 px-5 py-3 border-t border-gray-100 flex justify-between items-center">
+                        <button onclick="openViewModal('${b.id}')" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 flex items-center gap-1">
+                            <i data-lucide="wallet" class="w-4 h-4"></i>
+                            <span>වාරික / විස්තර</span>
+                        </button>
+                        <div class="flex items-center gap-2">
+                            <button onclick="openAddModal('${b.id}')" title="සංශෝධනය කරන්න" class="p-1.5 text-gray-500 hover:text-blue-600 rounded-lg hover:bg-gray-200 transition">
+                                <i data-lucide="edit-2" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteBorrower('${b.id}')" title="මකා දමන්න" class="p-1.5 text-gray-500 hover:text-red-600 rounded-lg hover:bg-gray-200 transition">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // Open View & Payment Modal
+        function openViewModal(id) {
+            const b = borrowers.find(item => item.id === id);
+            if (!b) return;
+
+            const paidAmount = b.payments.reduce((sum, p) => sum + p.amount, 0);
+            const remaining = Math.max(0, b.totalPayable - paidAmount);
+
+            const avatarHtml = b.photo 
+                ? `<img src="${b.photo}" class="w-20 h-20 rounded-full object-cover border-2 border-emerald-500">`
+                : `<div class="w-20 h-20 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-2xl">${b.fullName.charAt(0)}</div>`;
+
+            const paymentsListHtml = b.payments.length > 0 
+                ? b.payments.map((p, idx) => `
+                    <div class="flex justify-between items-center py-2 border-b border-gray-100 text-sm">
+                        <div>
+                            <span class="font-medium text-gray-800">වාරිකය #${idx + 1}</span>
+                            <span class="text-xs text-gray-400 block">${p.date}</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="font-bold text-emerald-700">${formatCurrency(p.amount)}</span>
+                            <button onclick="deletePayment('${b.id}', ${idx})" class="text-red-400 hover:text-red-600 text-xs">
+                                <i data-lucide="x-circle" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `).join('')
+                : `<p class="text-xs text-gray-400 text-center py-4">තවමත් වාරික ගෙවීම් සටහන් කර නොමැත.</p>`;
+
+            document.getElementById('viewModalContent').innerHTML = `
+                <div class="flex items-center gap-4 mb-4">
+                    ${avatarHtml}
+                    <div>
+                        <h3 class="text-xl font-bold text-gray-900">${b.fullName}</h3>
+                        <p class="text-sm text-gray-600">${b.village} | ${b.phone}</p>
+                        ${b.nic ? `<p class="text-xs text-gray-500">NIC: ${b.nic}</p>` : ''}
+                    </div>
+                </div>
+
+                <div class="bg-gray-50 p-3 rounded-lg text-xs text-gray-700 space-y-1 mb-4">
+                    <p><strong>ලිපිනය:</strong> ${b.address}</p>
+                    <p><strong>ණය ලබා දුන් දිනය:</strong> ${b.loanDate} (${b.frequency})</p>
+                    ${b.notes ? `<p><strong>සටහන්:</strong> ${b.notes}</p>` : ''}
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 text-center bg-emerald-50 p-3 rounded-xl mb-5 border border-emerald-100">
+                    <div>
+                        <span class="text-[11px] text-gray-500 block">මුළු ණය (පොලී සමඟ)</span>
+                        <span class="font-bold text-gray-800 text-sm">රු. ${Math.round(b.totalPayable).toLocaleString()}</span>
+                    </div>
+                    <div>
+                        <span class="text-[11px] text-gray-500 block">ගෙවූ මුදල</span>
+                        <span class="font-bold text-emerald-700 text-sm">රු. ${Math.round(paidAmount).toLocaleString()}</span>
+                    </div>
+                    <div>
+                        <span class="text-[11px] text-gray-500 block">ඉතිරි ශේෂය</span>
+                        <span class="font-bold text-red-600 text-sm">රු. ${Math.round(remaining).toLocaleString()}</span>
+                    </div>
+                </div>
+
+                <!-- Record Payment Form -->
+                ${remaining > 0.5 ? `
+                <form onsubmit="addPayment(event, '${b.id}')" class="bg-blue-50/70 p-4 rounded-xl border border-blue-100 mb-5">
+                    <h4 class="text-xs font-bold text-blue-900 mb-2">නව වාරික ගෙවීමක් සටහන් කරන්න</h4>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="number" id="payAmount" required step="0.01" value="${Math.round(b.installmentAmount)}" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="මුදල (රු.)">
+                        <input type="date" id="payDate" required value="${new Date().toISOString().split('T')[0]}" class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded-lg text-sm transition">ගෙවීම එක් කරන්න</button>
+                    </div>
+                </form>
+                ` : `<div class="bg-green-100 text-green-800 text-center py-2.5 rounded-lg text-sm font-semibold mb-4">මෙම ණය සම්පූර්ණයෙන් ගෙවා අවසන් කර ඇත!</div>`}
+
+                <h4 class="text-sm font-bold text-gray-800 mb-2">ගෙවීම් ඉතිහාසය (${b.payments.length} / ${b.installments} වාරික)</h4>
+                <div class="max-h-48 overflow-y-auto pr-1">
+                    ${paymentsListHtml}
+                </div>
+            `;
+
+            const modal = document.getElementById('viewModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeViewModal() {
+            const modal = document.getElementById('viewModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Add Payment
+        function addPayment(event, borrowerId) {
+            event.preventDefault();
+            const amount = parseFloat(document.getElementById('payAmount').value);
+            const date = document.getElementById('payDate').value;
+            if (!amount || amount <= 0) return;
+
+            const b = borrowers.find(item => item.id === borrowerId);
+            if (b) {
+                b.payments.push({ date, amount });
+                saveToStorage();
+                renderBorrowers();
+                openViewModal(borrowerId); // Refresh modal
+            }
+        }
+
+        // Delete Payment
+        function deletePayment(borrowerId, paymentIndex) {
+            if (!confirm('මෙම වාරික සටහන මකා දැමීමට අවශ්‍යද?')) return;
+            const b = borrowers.find(item => item.id === borrowerId);
+            if (b) {
+                b.payments.splice(paymentIndex, 1);
+                saveToStorage();
+                renderBorrowers();
+                openViewModal(borrowerId);
+            }
+        }
+
+        // Delete Borrower
+        function deleteBorrower(id) {
+            if (!confirm('මෙම ණයගැතියාගේ සියලු විස්තර මකා දැමීමට අවශ්‍ය බව විශ්වාසද?')) return;
+            borrowers = borrowers.filter(b => b.id !== id);
+            saveToStorage();
+            renderBorrowers();
+        }
+
+        // Export to CSV
+        function exportToCSV() {
+            if (borrowers.length === 0) {
+                alert('බාගත කිරීමට දත්ත නොමැත.');
+                return;
+            }
+
+            let csvContent = "\uFEFF"; // UTF-8 BOM for Sinhala support in Excel
+            csvContent += "නම,ගම,දුරකථන අංකය,NIC,ලිපිනය,ණය මුදල,පොලිය (%),මුළු ගෙවිය යුතු මුදල,ගෙවූ මුදල,ඉතිරි ශේෂය,දිනය\n";
+
+            borrowers.forEach(b => {
+                const paid = b.payments.reduce((sum, p) => sum + p.amount, 0);
+                const remaining = Math.max(0, b.totalPayable - paid);
+                const row = [
+                    `"${b.fullName}"`,
+                    `"${b.village}"`,
+                    `"${b.phone}"`,
+                    `"${b.nic || ''}"`,
+                    `"${b.address.replace(/\n/g, ' ')}"`,
+                    b.loanAmount,
+                    b.interestRate,
+                    b.totalPayable.toFixed(2),
+                    paid.toFixed(2),
+                    remaining.toFixed(2),
+                    b.loanDate
+                ].join(",");
+                csvContent += row + "\n";
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", `microloan_report_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Initial Render
+        renderBorrowers();
+    </script>
+</body>
+</html>
